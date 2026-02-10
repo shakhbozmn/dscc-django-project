@@ -1,6 +1,30 @@
 from django.shortcuts import render
 from .models import Post
+import time
+from django.db import connection
+from django.http import JsonResponse
 
 def post_list(request):
     posts = Post.objects.filter(published=True)
     return render(request, 'blog/post_list.html', {'posts': posts})
+
+def health_check(request):
+    """
+    Health check endpoint for monitoring.
+    Returns the status of the application and database connection.
+    """
+    health = {
+    "status": "healthy",
+    "timestamp": time.time(),
+    "checks": {}
+    }
+    
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            health["checks"]["database"] = "connected"
+    except Exception as e:
+        health["status"] = "unhealthy"
+        health["checks"]["database"] = str(e)
+        status_code = 200 if health["status"] == "healthy" else 503
+        return JsonResponse(health, status=status_code)
